@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Portfólio | Vinícius Silva Lopes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/devicon.min.css">
+    <link rel="stylesheet" href="styles.css">
+
+</head>
+<body>
+    <header class="main-header">
+        <div class="header-container">
+             <div class="logo">
+                <a href="#">Vinícius S. Lopes</a>
+             </div>
+             <nav class="main-nav">
+                <a href="#sobre">Sobre</a>
+                <a href="#projetos">Projetos</a>
+                <a href="#certificados">Certificados</a>
+                <a href="#contato">Contato</a>
+             </nav>
+             <div class="menu-hamburguer">
+                 <button id="menu-toggle">
+                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                 </button>
+             </div>
+        </div>
+    </header>
+    <main>
+        <section id="apresentacao" class="section-apresentacao">
+            <div class="apresentacao-container">
+                <img src="./images/viniciusFoto2.jpeg" alt="Minha foto" class="foto-perfil" onerror="this.src='https://ui-avatars.com/api/?name=Vinicius+Lopes&background=2563eb&color=fff&size=200'" />
+                <div class="texto-header">
+                    <span id="mensagem-saudacao"></span> 
+
+                    <h1>Vinícius Silva Lopes</h1>
+                    <p>Desenvolvedor Full-Stack</p>
+
+                    <p class="mini-bio">
+                        Sou apaixonado pela tecnologia desde sempre e eu estou com visão no futuro da tecnologia, quero apreciar, aprender e conhecer o mundo digital e como ele funciona. Busco sempre ter novas ferramentas para estudar.
+                    </p>
+
+                    <a href="./assets/Currículo Vinícius Silva Lopes.pdf" class="button-cv" download="Curriculo-Vinicius-Lopes.pdf">
+                        Baixar Currículo
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section id="sobre" class="section-sobre">
+            <div class="container">
+                <h2 class="section-title">Sobre Mim</h2>
+                <div class="sobre-flex-container">
+                    <div class="flex-box">
+                        <h3 class="flex-box-title">Formação Acadêmica</h3>
+                        <p><strong>Fatec - Prof. Jessen Vidal</strong> <br> Desenvolvimento de Software Multiplataforma (Cursando)</p>
+                        <p><strong>UNIVAP - Prof. Antônio Teixeira Fernandes</strong> <br> Ensino Médio Técnico em Informática (Concluído)</p>
+                        <p>Participei ativamente em projetos durante o meu Ensino Médio como: Feira Técnica anual, TCC, projetos bimestrais para o desenvolvimento profissional.</p>
+                    </div>
+                    <div class="flex-box">
+                        <h3 class="flex-box-title">Experiências de Trabalho</h3>
+                        <p><strong>Technolife - Assistência Técnica</strong></p>
+                        <p>Manutenção de computadores. Tive a oportunidade de conhecer a área de trabalho e vivenciar o ambiente profissional. Fui bastante proativo na comunicação com meus colegas de trabalho e desenvolvi autonomia em tomadas de decisão.</p>
+                    </div>
+
+                    <div class="flex-box" style="flex-basis: 100%">
+                        <h3 class="flex-box-title">Cursos Complementares</h3>
+                        <ul id="lista-cursos" class="lista-cursos">
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="habilidades-container">
+                    <h3 class="habilidades-titulo">Hard Skills (Técnicas)</h3>
+                    <div id="hard-skills-grid" class="habilidades-grid">
+                    </div>
+
+                    <h3 class="habilidades-titulo" style="margin-top: 2rem;">Soft Skills (Interpessoais)</h3>
+                    <div id="soft-skills-grid" class="habilidades-grid">
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="projetos" class="section-projetos">
+            <div class="container">
+                <div class="text-center">
+                    <h2 class="section-title">Meus Projetos</h2>
+                    <p class="section-subtitle">Uma seleção dos meus trabalhos e contribuições recentes.</p>
+                </div>
+
+                <div class="filtros-projetos">
+                    <button class="btn-filtro ativo" onclick="filtrarProjetos('todos', this)">Todos os Projetos</button>
+                    <button class="btn-filtro" onclick="filtrarProjetos('web', this)">Front-End Web</button>
+                    <button class="btn-filtro" onclick="filtrarProjetos('app', this)">Aplicativos</button>
+                    <button class="btn-filtro" onclick="filtrarProjetos('dados', this)">API / Dados</button>
+                </div>
+
+                <div id="projetos-grid" class="projetos-grid"></div>
+            </div>
+        </section>
+
+        <section id="certificados" class="section-certificados">
+            <div class="container">
+                <div class="text-center">
+                    <h2 class="section-title">Meus Certificados</h2>
+                    <p class="section-subtitle">Minhas conquistas e qualificações recentes.</p>
+                </div>
+                
+                <div class="projetos-grid">
+                    
+                    <div class="projeto-card">
+                        <img src="./images/certificado_fgv_SCRUM.png" alt="Imagem do Certificado 1" class="projeto-imagem" id="cert-img-1" onerror="this.src='https://via.placeholder.com/400x225?text=Certificado+1'">
+                        <div class="projeto-conteudo">
+                            <h3 class="projeto-titulo" id="cert-titulo-1">Certificado FGV SCRUM</h3>
+                            <p class="projeto-descricao" id="cert-desc-1">Certificado da FGV com a introdução ao SCRUM.</p>
+                            <a href="./assets/14473008_certificado_Fgv.pdf" target="_blank" rel="noopener noreferrer" class="button" id="cert-link-1">Ver Credencial
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="projeto-card">
+                        <img src="./images/certificado_escoladeINOVADORES_INOVACPS.png" alt="Imagem do Certificado 2" class="projeto-imagem" id="cert-img-2" onerror="this.src='https://via.placeholder.com/400x225?text=Certificado+2'">
+                        <div class="projeto-conteudo">
+                            <h3 class="projeto-titulo" id="cert-titulo-2">Certificado Escola de Inovadores INOVA CPS</h3>
+                            <p class="projeto-descricao" id="cert-desc-2">Certificado da Escola de Inovadores pela INOVA CPS em que o curso é direcionado ao empreendedorismo</p>
+                            <a href="./assets/CERTIFICADO - 2025-2 - CERTIFICADO_-_2025-2.pdf" target="_blank" rel="noopener noreferrer" class="button" id="cert-link-2">Ver Credencial
+                            </a>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <section id="contato" class="section-contato">
+            <div class="container text-center">
+                <h2 class="section-title">Contato</h2>
+                <p class="section-subtitle">Entre em contato comigo por e-mail ou através das minhas redes sociais.</p>
+                <div class="contato-links">
+                    <a href="mailto:silvalopesvinicius478@gmail.com" class="contato-link-item">
+                        <span>silvalopesvinicius478@gmail.com</span>
+                    </a>
+                    <a href="https://www.linkedin.com/in/vin%C3%ADcius-silva-lopes-976217296/" target="_blank" class="contato-link-item">
+                        <span>LinkedIn</span>
+                    </a>
+                    <a href="https://github.com/viniciuslopes2" target="_blank" class="contato-link-item">
+                        <span>GitHub</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    </main>
+    <footer class="main-footer">
+        <div class="container">
+            <p>&copy; 2026 Vinícius Silva Lopes. Todos os direitos reservados.</p>
+        </div>
+    </footer>
+    <script src="script.js"></script>
+</body>
+</html>
