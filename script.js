@@ -36,35 +36,11 @@ const LS_KEYS = {
     cursos: 'portfolio_cursos',
 };
 
-function getBase() {
-    var scripts = document.querySelectorAll('script[src]');
-    for (var i = 0; i < scripts.length; i++) {
-        var src = scripts[i].getAttribute('src');
-        if (src && src.indexOf('script.js') !== -1) {
-            var parts = src.split('/');
-            parts.pop();
-            return parts.join('/') || '.';
-        }
-    }
-    var base = window.location.pathname;
-    if (base.lastIndexOf('/') !== -1) {
-        base = base.substring(0, base.lastIndexOf('/'));
-    }
-    return base || '.';
-}
-
 function resolveImagePath(imagem) {
     if (!imagem) return null;
     if (imagem.startsWith('data:')) return imagem;
     if (imagem.startsWith('http://') || imagem.startsWith('https://')) return imagem;
-    var base = getBase();
-    if (imagem.startsWith('/')) {
-        imagem = imagem.replace(/^\/+/, '');
-    }
-    if (imagem.startsWith('./')) {
-        imagem = imagem.slice(2);
-    }
-    return base + '/' + imagem;
+    return imagem.replace(/^\.?\/+/, '');
 }
 
 function escapeHtml(str) {
@@ -91,8 +67,7 @@ async function carregarEntidade(entidade) {
     var chave = LS_KEYS[entidade];
     var local = lerLocalStorage(chave);
     if (local !== null) return local;
-    var base = getBase();
-    var res = await fetch(base + '/data/' + entidade + '.json');
+    var res = await fetch('data/' + entidade + '.json');
     if (!res.ok) return [];
     var dados = await res.json();
     localStorage.setItem(chave, JSON.stringify(dados));
@@ -224,16 +199,6 @@ function configurarMenu() {
     });
 }
 
-function ajustarFotoPerfil() {
-    var foto = document.querySelector('.foto-perfil');
-    if (!foto) return;
-    var base = getBase();
-    foto.src = base + '/images/viniciusFoto2.jpeg';
-    foto.onerror = function() {
-        this.src = 'https://ui-avatars.com/api/?name=Vinicius+Lopes&background=2563eb&color=fff&size=200';
-    };
-}
-
 document.addEventListener('DOMContentLoaded', async function() {
     var anoEl = document.getElementById('footer-ano');
     if (anoEl) anoEl.textContent = new Date().getFullYear();
@@ -242,7 +207,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     renderizarHabilidades();
     configurarFiltros();
     configurarMenu();
-    ajustarFotoPerfil();
 
     try {
         var resultados = await Promise.all([

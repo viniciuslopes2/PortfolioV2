@@ -78,6 +78,13 @@ function escape(str) {
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function resolveImagePath(imagem) {
+    if (!imagem) return null;
+    if (imagem.startsWith('data:')) return imagem;
+    if (imagem.startsWith('http://') || imagem.startsWith('https://')) return imagem;
+    return imagem.replace(/^\.?\/+/, '');
+}
+
 function showToast(message, type) {
     if (type === undefined) type = 'success';
     var t = document.getElementById('toast');
@@ -105,29 +112,11 @@ function salvarLS(entidade, items) {
     localStorage.setItem(LS_KEYS[entidade], JSON.stringify(items));
 }
 
-function getBase() {
-    var scripts = document.querySelectorAll('script[src]');
-    for (var i = 0; i < scripts.length; i++) {
-        var src = scripts[i].getAttribute('src');
-        if (src && src.indexOf('novo.js') !== -1) {
-            var parts = src.split('/');
-            parts.pop();
-            return parts.join('/') || '.';
-        }
-    }
-    var base = window.location.pathname;
-    if (base.lastIndexOf('/') !== -1) {
-        base = base.substring(0, base.lastIndexOf('/'));
-    }
-    return base || '.';
-}
-
 async function garantirDados(entidade) {
     var local = lerLS(entidade);
     if (local !== null) return local;
     try {
-        var base = getBase();
-        var res = await fetch(base + '/' + JSON_PATHS[entidade]);
+        var res = await fetch(JSON_PATHS[entidade]);
         if (!res.ok) return [];
         var dados = await res.json();
         salvarLS(entidade, dados);
@@ -180,20 +169,6 @@ function lerArquivoComoBase64(file) {
         reader.onerror = function() { reject(new Error('Falha ao ler arquivo')); };
         reader.readAsDataURL(file);
     });
-}
-
-function resolveImagePath(imagem) {
-    if (!imagem) return null;
-    if (imagem.startsWith('data:')) return imagem;
-    if (imagem.startsWith('http://') || imagem.startsWith('https://')) return imagem;
-    var base = getBase();
-    if (imagem.startsWith('/')) {
-        imagem = imagem.replace(/^\/+/, '');
-    }
-    if (imagem.startsWith('./')) {
-        imagem = imagem.slice(2);
-    }
-    return base + '/' + imagem;
 }
 
 async function loadList(entity) {
@@ -311,22 +286,7 @@ function activateTab(tab) {
     history.replaceState(null, '', '#' + tab);
 }
 
-function resolverUrlVoltar() {
-    var loc = window.location;
-    if (loc.hostname === 'localhost' || loc.hostname === '127.0.0.1') {
-        return '/';
-    }
-    var partes = loc.pathname.split('/').filter(function(p) { return p !== ''; });
-    partes.pop();
-    return '/' + (partes.length ? partes.join('/') + '/' : '');
-}
-
 document.addEventListener('DOMContentLoaded', function() {
-    var btnVoltar = document.querySelector('.logo a');
-    if (btnVoltar) {
-        btnVoltar.setAttribute('href', resolverUrlVoltar());
-    }
-
     var tabsEl = document.getElementById('admin-tabs');
     if (tabsEl) {
         tabsEl.addEventListener('click', function(e) {
