@@ -1,3 +1,103 @@
+const originalFetch = window.fetch;
+
+window.fetch = async function(request, config) {
+    const urlString = request instanceof Request ? request.url : request.toString();
+    const method = config ? config.method : (request instanceof Request ? request.method : 'GET');
+    const methodUpper = method ? method.toUpperCase() : 'GET';
+
+    if (urlString.includes('/api/')) {
+        const urlParts = urlString.split('?')[0].split('/api/')[1].split('/');
+        const endpoint = urlParts[0];
+        const idItem = urlParts[1];
+
+        let savedData = localStorage.getItem(endpoint);
+        let dataList = [];
+
+        const adjustImagePath = (item) => {
+            if (item && item.imagem && typeof item.imagem === 'string' && item.imagem.startsWith('/images/')) {
+                item.imagem = '.' + item.imagem;
+            }
+            return item;
+        };
+
+        if (!savedData) {
+            try {
+                const response = await originalFetch(`./data/${endpoint}.json`);
+                if (response.ok) {
+                    const rawData = await response.json();
+                    dataList = rawData.map(adjustImagePath);
+                    localStorage.setItem(endpoint, JSON.stringify(dataList));
+                }
+            } catch (error) {
+                console.warn(`Aviso: Não foi possível carregar os dados iniciais de ${endpoint}.`);
+            }
+        } else {
+            dataList = JSON.parse(savedData).map(adjustImagePath);
+        }
+
+        const processRequestBody = async (body) => {
+            if (!body) return {};
+            if (typeof body === 'string') return JSON.parse(body);
+            if (body instanceof FormData) {
+                const obj = {};
+                for (const [key, value] of body.entries()) {
+                    if (value instanceof File && value.name) {
+                        const base64 = await new Promise(resolve => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result);
+                            reader.readAsDataURL(value);
+                        });
+                        obj[key] = base64;
+                    } else {
+                        obj[key] = value;
+                    }
+                }
+                return obj;
+            }
+            return {};
+        };
+
+        if (methodUpper === 'GET') {
+            const responseData = idItem ? dataList.find(item => String(item.id) === String(idItem)) : dataList;
+            return new Response(JSON.stringify(responseData || (idItem ? {} : [])), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
+
+        if (methodUpper === 'POST') {
+            const newBody = await processRequestBody(config.body);
+            newBody.id = Date.now().toString();
+            dataList.push(newBody);
+            localStorage.setItem(endpoint, JSON.stringify(dataList));
+            return new Response(JSON.stringify(newBody), { status: 201 });
+        }
+
+        if (methodUpper === 'PUT') {
+            const updateBody = await processRequestBody(config.body);
+            const index = dataList.findIndex(item => String(item.id) === String(idItem));
+            
+            if (index !== -1) {
+                if (!updateBody.imagem && dataList[index].imagem) {
+                    updateBody.imagem = dataList[index].imagem;
+                }
+                dataList[index] = Object.assign({}, dataList[index], updateBody);
+                localStorage.setItem(endpoint, JSON.stringify(dataList));
+                return new Response(JSON.stringify(dataList[index]), { status: 200 });
+            }
+            return new Response(null, { status: 404 });
+        }
+
+        if (methodUpper === 'DELETE') {
+            dataList = dataList.filter(item => String(item.id) !== String(idItem));
+            localStorage.setItem(endpoint, JSON.stringify(dataList));
+            return new Response(null, { status: 204 });
+        }
+    }
+
+    return originalFetch(request, config);
+};
+
 const hardSkills = [
     { nome: "HTML5", classe: "html5", icone: "devicon-html5-plain" },
     { nome: "CSS3", classe: "css3", icone: "devicon-css3-plain" },
