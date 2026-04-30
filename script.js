@@ -136,12 +136,13 @@ function renderizarCertificados(certs) {
     var fallback = 'https://via.placeholder.com/400x225?text=Certificado';
     container.innerHTML = certs.map(function(c) {
         var src = resolveImagePath(c.imagem) || fallback;
+        var credencialHref = resolveImagePath(c.credencial);
         return '<div class="projeto-card">' +
             '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(c.titulo) + '" class="projeto-imagem" onerror="this.src=\'' + fallback + '\'">' +
             '<div class="projeto-conteudo">' +
             '<h3 class="projeto-titulo">' + escapeHtml(c.titulo) + '</h3>' +
             '<p class="projeto-descricao">' + escapeHtml(c.descricao) + '</p>' +
-            (c.credencial ? '<a href="' + escapeHtml(c.credencial) + '" target="_blank" rel="noopener noreferrer" class="button">Ver Credencial</a>' : '') +
+            (credencialHref ? '<a href="' + escapeHtml(credencialHref) + '" target="_blank" rel="noopener noreferrer" class="button">Ver Credencial</a>' : '') +
             '</div></div>';
     }).join('') || '<p class="text-muted">Nenhum certificado cadastrado.</p>';
 }
@@ -260,4 +261,4 @@ document.addEventListener('DOMContentLoaded', async function() {
     } catch (err) {
         console.error('Erro ao carregar dados:', err);
     }
-}); 
+});
