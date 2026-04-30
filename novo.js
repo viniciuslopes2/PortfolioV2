@@ -1,103 +1,3 @@
-const originalFetch = window.fetch;
-
-window.fetch = async function(request, config) {
-    const urlString = request instanceof Request ? request.url : request.toString();
-    const method = config ? config.method : (request instanceof Request ? request.method : 'GET');
-    const methodUpper = method ? method.toUpperCase() : 'GET';
-
-    if (urlString.includes('/api/')) {
-        const urlParts = urlString.split('?')[0].split('/api/')[1].split('/');
-        const endpoint = urlParts[0];
-        const idItem = urlParts[1];
-
-        let savedData = localStorage.getItem(endpoint);
-        let dataList = [];
-
-        const adjustImagePath = (item) => {
-            if (item && item.imagem && typeof item.imagem === 'string' && item.imagem.startsWith('/images/')) {
-                item.imagem = '.' + item.imagem;
-            }
-            return item;
-        };
-
-        if (!savedData) {
-            try {
-                const response = await originalFetch(`./data/${endpoint}.json`);
-                if (response.ok) {
-                    const rawData = await response.json();
-                    dataList = rawData.map(adjustImagePath);
-                    localStorage.setItem(endpoint, JSON.stringify(dataList));
-                }
-            } catch (error) {
-                console.warn(`Aviso: Não foi possível carregar os dados iniciais de ${endpoint}.`);
-            }
-        } else {
-            dataList = JSON.parse(savedData).map(adjustImagePath);
-        }
-
-        const processRequestBody = async (body) => {
-            if (!body) return {};
-            if (typeof body === 'string') return JSON.parse(body);
-            if (body instanceof FormData) {
-                const obj = {};
-                for (const [key, value] of body.entries()) {
-                    if (value instanceof File && value.name) {
-                        const base64 = await new Promise(resolve => {
-                            const reader = new FileReader();
-                            reader.onload = () => resolve(reader.result);
-                            reader.readAsDataURL(value);
-                        });
-                        obj[key] = base64;
-                    } else {
-                        obj[key] = value;
-                    }
-                }
-                return obj;
-            }
-            return {};
-        };
-
-        if (methodUpper === 'GET') {
-            const responseData = idItem ? dataList.find(item => String(item.id) === String(idItem)) : dataList;
-            return new Response(JSON.stringify(responseData || (idItem ? {} : [])), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' }
-            });
-        }
-
-        if (methodUpper === 'POST') {
-            const newBody = await processRequestBody(config.body);
-            newBody.id = Date.now().toString();
-            dataList.push(newBody);
-            localStorage.setItem(endpoint, JSON.stringify(dataList));
-            return new Response(JSON.stringify(newBody), { status: 201 });
-        }
-
-        if (methodUpper === 'PUT') {
-            const updateBody = await processRequestBody(config.body);
-            const index = dataList.findIndex(item => String(item.id) === String(idItem));
-            
-            if (index !== -1) {
-                if (!updateBody.imagem && dataList[index].imagem) {
-                    updateBody.imagem = dataList[index].imagem;
-                }
-                dataList[index] = Object.assign({}, dataList[index], updateBody);
-                localStorage.setItem(endpoint, JSON.stringify(dataList));
-                return new Response(JSON.stringify(dataList[index]), { status: 200 });
-            }
-            return new Response(null, { status: 404 });
-        }
-
-        if (methodUpper === 'DELETE') {
-            dataList = dataList.filter(item => String(item.id) !== String(idItem));
-            localStorage.setItem(endpoint, JSON.stringify(dataList));
-            return new Response(null, { status: 204 });
-        }
-    }
-
-    return originalFetch(request, config);
-};
-
 const LS_KEYS = {
     projetos: 'portfolio_projetos',
     certificados: 'portfolio_certificados',
@@ -180,7 +80,7 @@ function escape(str) {
 
 function showToast(message, type) {
     if (type === undefined) type = 'success';
-    const t = document.getElementById('toast');
+    var t = document.getElementById('toast');
     if (!t) return;
     t.textContent = message;
     t.className = 'toast show ' + type;
@@ -193,10 +93,10 @@ function gerarId() {
 
 function lerLS(entidade) {
     try {
-        const raw = localStorage.getItem(LS_KEYS[entidade]);
+        var raw = localStorage.getItem(LS_KEYS[entidade]);
         if (!raw) return null;
         return JSON.parse(raw);
-    } catch {
+    } catch (e) {
         return null;
     }
 }
@@ -205,16 +105,34 @@ function salvarLS(entidade, items) {
     localStorage.setItem(LS_KEYS[entidade], JSON.stringify(items));
 }
 
+function getBase() {
+    var scripts = document.querySelectorAll('script[src]');
+    for (var i = 0; i < scripts.length; i++) {
+        var src = scripts[i].getAttribute('src');
+        if (src && src.indexOf('novo.js') !== -1) {
+            var parts = src.split('/');
+            parts.pop();
+            return parts.join('/') || '.';
+        }
+    }
+    var base = window.location.pathname;
+    if (base.lastIndexOf('/') !== -1) {
+        base = base.substring(0, base.lastIndexOf('/'));
+    }
+    return base || '.';
+}
+
 async function garantirDados(entidade) {
-    const local = lerLS(entidade);
+    var local = lerLS(entidade);
     if (local !== null) return local;
     try {
-        const res = await fetch(JSON_PATHS[entidade]);
+        var base = getBase();
+        var res = await fetch(base + '/' + JSON_PATHS[entidade]);
         if (!res.ok) return [];
-        const dados = await res.json();
+        var dados = await res.json();
         salvarLS(entidade, dados);
         return dados;
-    } catch {
+    } catch (e) {
         return [];
     }
 }
@@ -228,52 +146,71 @@ function lerUm(entidade, id) {
 }
 
 function criar(entidade, dados) {
-    const items = lerTodos(entidade);
-    const item = Object.assign({}, dados, { id: gerarId() });
+    var items = lerTodos(entidade);
+    var item = Object.assign({}, dados, { id: gerarId() });
     items.push(item);
     salvarLS(entidade, items);
     return item;
 }
 
 function atualizar(entidade, id, dados) {
-    const items = lerTodos(entidade);
-    const idx = items.findIndex(function(i) { return String(i.id) === String(id); });
+    var items = lerTodos(entidade);
+    var idx = items.findIndex(function(i) { return String(i.id) === String(id); });
     if (idx === -1) throw new Error('Item nao encontrado');
+    var imagemAtual = items[idx].imagem;
     items[idx] = Object.assign({}, dados, { id: items[idx].id });
+    if (!items[idx].imagem && imagemAtual) {
+        items[idx].imagem = imagemAtual;
+    }
     salvarLS(entidade, items);
     return items[idx];
 }
 
 function excluir(entidade, id) {
-    const items = lerTodos(entidade);
-    const filtrado = items.filter(function(i) { return String(i.id) !== String(id); });
+    var items = lerTodos(entidade);
+    var filtrado = items.filter(function(i) { return String(i.id) !== String(id); });
     if (filtrado.length === items.length) throw new Error('Item nao encontrado');
     salvarLS(entidade, filtrado);
 }
 
 function lerArquivoComoBase64(file) {
     return new Promise(function(resolve, reject) {
-        const reader = new FileReader();
+        var reader = new FileReader();
         reader.onload = function() { resolve(reader.result); };
         reader.onerror = function() { reject(new Error('Falha ao ler arquivo')); };
         reader.readAsDataURL(file);
     });
 }
 
+function resolveImagePath(imagem) {
+    if (!imagem) return null;
+    if (imagem.startsWith('data:')) return imagem;
+    if (imagem.startsWith('http://') || imagem.startsWith('https://')) return imagem;
+    var base = getBase();
+    if (imagem.startsWith('/')) {
+        imagem = imagem.replace(/^\/+/, '');
+    }
+    if (imagem.startsWith('./')) {
+        imagem = imagem.slice(2);
+    }
+    return base + '/' + imagem;
+}
+
 async function loadList(entity) {
-    const config = ENTITIES[entity];
+    var config = ENTITIES[entity];
     await garantirDados(entity);
-    const items = lerTodos(entity);
-    const container = document.getElementById(config.listEl);
+    var items = lerTodos(entity);
+    var container = document.getElementById(config.listEl);
     if (!container) return;
     if (!items.length) {
         container.innerHTML = '<p class="text-muted">Nenhum item cadastrado.</p>';
         return;
     }
     container.innerHTML = items.map(function(item) {
-        const view = config.renderItem(item);
+        var view = config.renderItem(item);
+        var thumbSrc = resolveImagePath(view.thumb);
         return '<div class="admin-item">' +
-            (view.thumb ? '<img src="' + escape(view.thumb) + '" class="admin-item-thumb" alt="">' : '') +
+            (thumbSrc ? '<img src="' + escape(thumbSrc) + '" class="admin-item-thumb" alt="" onerror="this.style.display=\'none\'">' : '') +
             '<div class="admin-item-body">' +
             '<h3 class="admin-item-title">' + escape(view.title) + '</h3>' +
             '<p class="admin-item-meta">' + (view.meta || '') + '</p>' +
@@ -286,7 +223,7 @@ async function loadList(entity) {
 }
 
 function formToObject(form) {
-    const obj = {};
+    var obj = {};
     new FormData(form).forEach(function(value, key) {
         if (key === 'imagemFile') return;
         obj[key] = value;
@@ -297,9 +234,9 @@ function formToObject(form) {
 
 function fillForm(form, item) {
     Object.entries(item).forEach(function(entry) {
-        const key = entry[0];
-        const value = entry[1];
-        const field = form.elements.namedItem(key);
+        var key = entry[0];
+        var value = entry[1];
+        var field = form.elements.namedItem(key);
         if (field && field.type !== 'file') field.value = value != null ? value : '';
     });
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -307,26 +244,26 @@ function fillForm(form, item) {
 
 function resetForm(form) {
     form.reset();
-    const idField = form.elements.namedItem('id');
+    var idField = form.elements.namedItem('id');
     if (idField) idField.value = '';
-    const imagemField = form.elements.namedItem('imagem');
+    var imagemField = form.elements.namedItem('imagem');
     if (imagemField) imagemField.value = '';
 }
 
 async function handleSubmit(entity, form) {
-    const config = ENTITIES[entity];
+    var config = ENTITIES[entity];
     try {
         if (config.hasUpload) {
-            const fileInput = form.elements.namedItem('imagemFile');
+            var fileInput = form.elements.namedItem('imagemFile');
             if (fileInput && fileInput.files[0]) {
-                const base64 = await lerArquivoComoBase64(fileInput.files[0]);
-                const imagemField = form.elements.namedItem('imagem');
+                var base64 = await lerArquivoComoBase64(fileInput.files[0]);
+                var imagemField = form.elements.namedItem('imagem');
                 if (imagemField) imagemField.value = base64;
             }
         }
-        const data = formToObject(form);
-        const idField = form.elements.namedItem('id');
-        const id = idField ? idField.value : '';
+        var data = formToObject(form);
+        var idField = form.elements.namedItem('id');
+        var id = idField ? idField.value : '';
         if (id) {
             atualizar(entity, id, data);
             showToast('Atualizado com sucesso');
@@ -354,9 +291,9 @@ function handleDelete(entity, id) {
 
 function handleEdit(entity, id) {
     try {
-        const item = lerUm(entity, id);
+        var item = lerUm(entity, id);
         if (!item) throw new Error('Item nao encontrado');
-        const form = document.getElementById(ENTITIES[entity].formId);
+        var form = document.getElementById(ENTITIES[entity].formId);
         resetForm(form);
         fillForm(form, item);
     } catch (err) {
@@ -375,33 +312,33 @@ function activateTab(tab) {
 }
 
 function resolverUrlVoltar() {
-    const loc = window.location;
+    var loc = window.location;
     if (loc.hostname === 'localhost' || loc.hostname === '127.0.0.1') {
         return '/';
     }
-    const partes = loc.pathname.split('/').filter(function(p) { return p !== ''; });
+    var partes = loc.pathname.split('/').filter(function(p) { return p !== ''; });
     partes.pop();
     return '/' + (partes.length ? partes.join('/') + '/' : '');
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    const btnVoltar = document.querySelector('.logo a');
+    var btnVoltar = document.querySelector('.logo a');
     if (btnVoltar) {
         btnVoltar.setAttribute('href', resolverUrlVoltar());
     }
 
-    const tabsEl = document.getElementById('admin-tabs');
+    var tabsEl = document.getElementById('admin-tabs');
     if (tabsEl) {
         tabsEl.addEventListener('click', function(e) {
-            const btn = e.target.closest('.admin-tab');
+            var btn = e.target.closest('.admin-tab');
             if (btn) activateTab(btn.dataset.tab);
         });
     }
 
     Object.entries(ENTITIES).forEach(function(entry) {
-        const entity = entry[0];
-        const config = entry[1];
-        const form = document.getElementById(config.formId);
+        var entity = entry[0];
+        var config = entry[1];
+        var form = document.getElementById(config.formId);
         if (!form) return;
         form.addEventListener('submit', function(e) {
             e.preventDefault();
@@ -413,16 +350,16 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.body.addEventListener('click', function(e) {
-        const btn = e.target.closest('[data-action]');
+        var btn = e.target.closest('[data-action]');
         if (!btn) return;
-        const action = btn.dataset.action;
-        const entity = btn.dataset.entity;
-        const id = btn.dataset.id;
+        var action = btn.dataset.action;
+        var entity = btn.dataset.entity;
+        var id = btn.dataset.id;
         if (action === 'edit' && entity && id) handleEdit(entity, id);
         if (action === 'delete' && entity && id) handleDelete(entity, id);
     });
 
-    const initialTab = (location.hash || '#projetos').slice(1);
+    var initialTab = (location.hash || '#projetos').slice(1);
     if (ENTITIES[initialTab]) activateTab(initialTab);
 
     Object.keys(ENTITIES).forEach(function(entity) { loadList(entity); });

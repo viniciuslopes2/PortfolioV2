@@ -1,103 +1,3 @@
-const originalFetch = window.fetch;
-
-window.fetch = async function(request, config) {
-    const urlString = request instanceof Request ? request.url : request.toString();
-    const method = config ? config.method : (request instanceof Request ? request.method : 'GET');
-    const methodUpper = method ? method.toUpperCase() : 'GET';
-
-    if (urlString.includes('/api/')) {
-        const urlParts = urlString.split('?')[0].split('/api/')[1].split('/');
-        const endpoint = urlParts[0];
-        const idItem = urlParts[1];
-
-        let savedData = localStorage.getItem(endpoint);
-        let dataList = [];
-
-        const adjustImagePath = (item) => {
-            if (item && item.imagem && typeof item.imagem === 'string' && item.imagem.startsWith('/images/')) {
-                item.imagem = '.' + item.imagem;
-            }
-            return item;
-        };
-
-        if (!savedData) {
-            try {
-                const response = await originalFetch(`./data/${endpoint}.json`);
-                if (response.ok) {
-                    const rawData = await response.json();
-                    dataList = rawData.map(adjustImagePath);
-                    localStorage.setItem(endpoint, JSON.stringify(dataList));
-                }
-            } catch (error) {
-                console.warn(`Aviso: Não foi possível carregar os dados iniciais de ${endpoint}.`);
-            }
-        } else {
-            dataList = JSON.parse(savedData).map(adjustImagePath);
-        }
-
-        const processRequestBody = async (body) => {
-            if (!body) return {};
-            if (typeof body === 'string') return JSON.parse(body);
-            if (body instanceof FormData) {
-                const obj = {};
-                for (const [key, value] of body.entries()) {
-                    if (value instanceof File && value.name) {
-                        const base64 = await new Promise(resolve => {
-                            const reader = new FileReader();
-                            reader.onload = () => resolve(reader.result);
-                            reader.readAsDataURL(value);
-                        });
-                        obj[key] = base64;
-                    } else {
-                        obj[key] = value;
-                    }
-                }
-                return obj;
-            }
-            return {};
-        };
-
-        if (methodUpper === 'GET') {
-            const responseData = idItem ? dataList.find(item => String(item.id) === String(idItem)) : dataList;
-            return new Response(JSON.stringify(responseData || (idItem ? {} : [])), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' }
-            });
-        }
-
-        if (methodUpper === 'POST') {
-            const newBody = await processRequestBody(config.body);
-            newBody.id = Date.now().toString();
-            dataList.push(newBody);
-            localStorage.setItem(endpoint, JSON.stringify(dataList));
-            return new Response(JSON.stringify(newBody), { status: 201 });
-        }
-
-        if (methodUpper === 'PUT') {
-            const updateBody = await processRequestBody(config.body);
-            const index = dataList.findIndex(item => String(item.id) === String(idItem));
-            
-            if (index !== -1) {
-                if (!updateBody.imagem && dataList[index].imagem) {
-                    updateBody.imagem = dataList[index].imagem;
-                }
-                dataList[index] = Object.assign({}, dataList[index], updateBody);
-                localStorage.setItem(endpoint, JSON.stringify(dataList));
-                return new Response(JSON.stringify(dataList[index]), { status: 200 });
-            }
-            return new Response(null, { status: 404 });
-        }
-
-        if (methodUpper === 'DELETE') {
-            dataList = dataList.filter(item => String(item.id) !== String(idItem));
-            localStorage.setItem(endpoint, JSON.stringify(dataList));
-            return new Response(null, { status: 204 });
-        }
-    }
-
-    return originalFetch(request, config);
-};
-
 const hardSkills = [
     { nome: "HTML5", classe: "html5", icone: "devicon-html5-plain" },
     { nome: "CSS3", classe: "css3", icone: "devicon-css3-plain" },
@@ -136,6 +36,37 @@ const LS_KEYS = {
     cursos: 'portfolio_cursos',
 };
 
+function getBase() {
+    var scripts = document.querySelectorAll('script[src]');
+    for (var i = 0; i < scripts.length; i++) {
+        var src = scripts[i].getAttribute('src');
+        if (src && src.indexOf('script.js') !== -1) {
+            var parts = src.split('/');
+            parts.pop();
+            return parts.join('/') || '.';
+        }
+    }
+    var base = window.location.pathname;
+    if (base.lastIndexOf('/') !== -1) {
+        base = base.substring(0, base.lastIndexOf('/'));
+    }
+    return base || '.';
+}
+
+function resolveImagePath(imagem) {
+    if (!imagem) return null;
+    if (imagem.startsWith('data:')) return imagem;
+    if (imagem.startsWith('http://') || imagem.startsWith('https://')) return imagem;
+    var base = getBase();
+    if (imagem.startsWith('/')) {
+        imagem = imagem.replace(/^\/+/, '');
+    }
+    if (imagem.startsWith('./')) {
+        imagem = imagem.slice(2);
+    }
+    return base + '/' + imagem;
+}
+
 function escapeHtml(str) {
     if (str == null) return '';
     return String(str)
@@ -148,44 +79,46 @@ function escapeHtml(str) {
 
 function lerLocalStorage(chave) {
     try {
-        const raw = localStorage.getItem(chave);
+        var raw = localStorage.getItem(chave);
         if (!raw) return null;
         return JSON.parse(raw);
-    } catch {
+    } catch (e) {
         return null;
     }
 }
 
 async function carregarEntidade(entidade) {
-    const chave = LS_KEYS[entidade];
-    const local = lerLocalStorage(chave);
+    var chave = LS_KEYS[entidade];
+    var local = lerLocalStorage(chave);
     if (local !== null) return local;
-    const res = await fetch(`data/${entidade}.json`);
+    var base = getBase();
+    var res = await fetch(base + '/data/' + entidade + '.json');
     if (!res.ok) return [];
-    const dados = await res.json();
+    var dados = await res.json();
     localStorage.setItem(chave, JSON.stringify(dados));
     return dados;
 }
 
 function exibirSaudacao() {
-    const hora = new Date().getHours();
-    let texto = "Boa noite!";
+    var hora = new Date().getHours();
+    var texto = "Boa noite!";
     if (hora >= 5 && hora < 12) texto = "Bom dia!";
     else if (hora >= 12 && hora < 18) texto = "Boa tarde!";
-    const el = document.getElementById('mensagem-saudacao');
+    var el = document.getElementById('mensagem-saudacao');
     if (el) el.innerText = texto;
 }
 
 function renderizarProjetos(filtro) {
     if (filtro === undefined) filtro = 'todos';
-    const container = document.getElementById('projetos-grid');
+    var container = document.getElementById('projetos-grid');
     if (!container) return;
-    const fallback = 'https://via.placeholder.com/400x225?text=Projeto+Visual';
-    const html = projetosCache
+    var fallback = 'https://via.placeholder.com/400x225?text=Projeto+Visual';
+    var html = projetosCache
         .filter(function(p) { return filtro === 'todos' || p.categoria === filtro; })
         .map(function(p) {
+            var src = resolveImagePath(p.imagem) || fallback;
             return '<div class="projeto-card">' +
-                '<img src="' + escapeHtml(p.imagem || fallback) + '" alt="' + escapeHtml(p.titulo) + '" class="projeto-imagem" onerror="this.src=\'' + fallback + '\'">' +
+                '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(p.titulo) + '" class="projeto-imagem" onerror="this.src=\'' + fallback + '\'">' +
                 '<div class="projeto-conteudo">' +
                 '<h3 class="projeto-titulo">' + escapeHtml(p.titulo) + '</h3>' +
                 '<p class="projeto-descricao">' + escapeHtml(p.descricao) + '</p>' +
@@ -198,12 +131,13 @@ function renderizarProjetos(filtro) {
 }
 
 function renderizarCertificados(certs) {
-    const container = document.getElementById('certificados-grid');
+    var container = document.getElementById('certificados-grid');
     if (!container) return;
-    const fallback = 'https://via.placeholder.com/400x225?text=Certificado';
+    var fallback = 'https://via.placeholder.com/400x225?text=Certificado';
     container.innerHTML = certs.map(function(c) {
+        var src = resolveImagePath(c.imagem) || fallback;
         return '<div class="projeto-card">' +
-            '<img src="' + escapeHtml(c.imagem || fallback) + '" alt="' + escapeHtml(c.titulo) + '" class="projeto-imagem" onerror="this.src=\'' + fallback + '\'">' +
+            '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(c.titulo) + '" class="projeto-imagem" onerror="this.src=\'' + fallback + '\'">' +
             '<div class="projeto-conteudo">' +
             '<h3 class="projeto-titulo">' + escapeHtml(c.titulo) + '</h3>' +
             '<p class="projeto-descricao">' + escapeHtml(c.descricao) + '</p>' +
@@ -213,7 +147,7 @@ function renderizarCertificados(certs) {
 }
 
 function renderizarFormacao(items) {
-    const container = document.getElementById('lista-formacao');
+    var container = document.getElementById('lista-formacao');
     if (!container) return;
     container.innerHTML = items.map(function(f) {
         return '<p><strong>' + escapeHtml(f.instituicao) + '</strong><br>' +
@@ -223,7 +157,7 @@ function renderizarFormacao(items) {
 }
 
 function renderizarExperiencias(items) {
-    const container = document.getElementById('lista-experiencias');
+    var container = document.getElementById('lista-experiencias');
     if (!container) return;
     container.innerHTML = items.map(function(e) {
         return '<p><strong>' + escapeHtml(e.empresa) + '</strong></p>' +
@@ -233,7 +167,7 @@ function renderizarExperiencias(items) {
 }
 
 function renderizarCursos(items) {
-    const lista = document.getElementById('lista-cursos');
+    var lista = document.getElementById('lista-cursos');
     if (!lista) return;
     lista.innerHTML = items.map(function(c) {
         return '<li>' +
@@ -245,8 +179,8 @@ function renderizarCursos(items) {
 }
 
 function renderizarHabilidades() {
-    const hard = document.getElementById('hard-skills-grid');
-    const soft = document.getElementById('soft-skills-grid');
+    var hard = document.getElementById('hard-skills-grid');
+    var soft = document.getElementById('soft-skills-grid');
     if (hard) {
         hard.innerHTML = hardSkills
             .map(function(s) {
@@ -262,10 +196,10 @@ function renderizarHabilidades() {
 }
 
 function configurarFiltros() {
-    const filtros = document.getElementById('filtros-projetos');
+    var filtros = document.getElementById('filtros-projetos');
     if (!filtros) return;
     filtros.addEventListener('click', function(e) {
-        const btn = e.target.closest('.btn-filtro');
+        var btn = e.target.closest('.btn-filtro');
         if (!btn) return;
         filtros.querySelectorAll('.btn-filtro').forEach(function(b) { b.classList.remove('ativo'); });
         btn.classList.add('ativo');
@@ -274,11 +208,11 @@ function configurarFiltros() {
 }
 
 function configurarMenu() {
-    const toggle = document.getElementById('menu-toggle');
-    const nav = document.getElementById('main-nav');
+    var toggle = document.getElementById('menu-toggle');
+    var nav = document.getElementById('main-nav');
     if (!toggle || !nav) return;
     toggle.addEventListener('click', function() {
-        const open = nav.classList.toggle('mobile-menu-open');
+        var open = nav.classList.toggle('mobile-menu-open');
         toggle.setAttribute('aria-expanded', open);
     });
     nav.addEventListener('click', function(e) {
@@ -289,30 +223,41 @@ function configurarMenu() {
     });
 }
 
+function ajustarFotoPerfil() {
+    var foto = document.querySelector('.foto-perfil');
+    if (!foto) return;
+    var base = getBase();
+    foto.src = base + '/images/viniciusFoto2.jpeg';
+    foto.onerror = function() {
+        this.src = 'https://ui-avatars.com/api/?name=Vinicius+Lopes&background=2563eb&color=fff&size=200';
+    };
+}
+
 document.addEventListener('DOMContentLoaded', async function() {
-    const anoEl = document.getElementById('footer-ano');
+    var anoEl = document.getElementById('footer-ano');
     if (anoEl) anoEl.textContent = new Date().getFullYear();
 
     exibirSaudacao();
     renderizarHabilidades();
     configurarFiltros();
     configurarMenu();
+    ajustarFotoPerfil();
 
     try {
-        const [projetos, certificados, formacao, experiencias, cursos] = await Promise.all([
+        var resultados = await Promise.all([
             carregarEntidade('projetos'),
             carregarEntidade('certificados'),
             carregarEntidade('formacao'),
             carregarEntidade('experiencias'),
             carregarEntidade('cursos'),
         ]);
-        projetosCache = projetos;
+        projetosCache = resultados[0];
         renderizarProjetos('todos');
-        renderizarCertificados(certificados);
-        renderizarFormacao(formacao);
-        renderizarExperiencias(experiencias);
-        renderizarCursos(cursos);
+        renderizarCertificados(resultados[1]);
+        renderizarFormacao(resultados[2]);
+        renderizarExperiencias(resultados[3]);
+        renderizarCursos(resultados[4]);
     } catch (err) {
         console.error('Erro ao carregar dados:', err);
     }
-});
+}); 
