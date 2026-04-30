@@ -1,3 +1,68 @@
+const fetchOriginal = window.fetch;
+
+window.fetch = async function(requisicao, configuracoes) {
+    const urlString = requisicao.toString();
+
+    if (urlString.includes('/api/')) {
+        const urlLimpa = urlString.split('?')[0];
+        const partesUrl = urlLimpa.split('/api/')[1].split('/');
+        const endpoint = partesUrl[0];
+        const idItem = partesUrl[1];
+        const metodoStr = configuracoes ? configuracoes.method : 'GET';
+        const metodo = metodoStr || 'GET';
+
+        let dadosSalvos = localStorage.getItem(endpoint);
+        let listaDados = [];
+
+        if (!dadosSalvos) {
+            try {
+                const respostaJson = await fetchOriginal(`./data/${endpoint}.json`);
+                if (respostaJson.ok) {
+                    listaDados = await respostaJson.json();
+                }
+            } catch (erro) {}
+            localStorage.setItem(endpoint, JSON.stringify(listaDados));
+        } else {
+            listaDados = JSON.parse(dadosSalvos);
+        }
+
+        if (metodo === 'GET') {
+            const dadosResposta = idItem ? listaDados.find(item => String(item.id) === String(idItem)) : listaDados;
+            return new Response(JSON.stringify(dadosResposta), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
+
+        if (metodo === 'POST') {
+            const novoCorpo = JSON.parse(configuracoes.body);
+            novoCorpo.id = Date.now().toString();
+            listaDados.push(novoCorpo);
+            localStorage.setItem(endpoint, JSON.stringify(listaDados));
+            return new Response(JSON.stringify(novoCorpo), { status: 201 });
+        }
+
+        if (metodo === 'PUT') {
+            const corpoAtualizacao = JSON.parse(configuracoes.body);
+            const indice = listaDados.findIndex(item => String(item.id) === String(idItem));
+            if (indice !== -1) {
+                listaDados[indice] = Object.assign({}, listaDados[indice], corpoAtualizacao);
+                localStorage.setItem(endpoint, JSON.stringify(listaDados));
+                return new Response(JSON.stringify(listaDados[indice]), { status: 200 });
+            }
+            return new Response(null, { status: 404 });
+        }
+
+        if (metodo === 'DELETE') {
+            listaDados = listaDados.filter(item => String(item.id) !== String(idItem));
+            localStorage.setItem(endpoint, JSON.stringify(listaDados));
+            return new Response(null, { status: 204 });
+        }
+    }
+
+    return fetchOriginal(requisicao, configuracoes);
+};
+
 const ENTITIES = {
     projetos: {
         listEl: 'lista-projetos',
